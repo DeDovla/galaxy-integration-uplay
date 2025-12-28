@@ -1,6 +1,8 @@
 import os
 from definitions import System, SYSTEM
 import re
+import certifi
+import ssl
 from urllib.request import Request, urlopen
 import json
 
@@ -20,10 +22,17 @@ UBISOFT_CONFIGURATIONS_BLACKLISTED_NAMES = ["gamename", "l1", '', 'ubisoft game'
 CHROME_USERAGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/72.0.3626.121 Safari/537.36"
 URL = "https://store.ubisoft.com/on/demandware.store/Sites-us_ubisoft-Site/en-US/UPlayConnect-GetAPISettingsJson" # updated API IDs
 REQ = Request(URL, headers={"User-Agent": CHROME_USERAGENT})
-with urlopen(REQ) as response:
+# Encountered a case where the certificates on a system were not behaving nicely with embedded python, so it was needed to import certifi and ssl to make the plugin run correctly
+SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
+
+with urlopen(REQ, context=SSL_CONTEXT) as response:
     DATA = json.load(response) # response as JSON
-CLUB_APPID = DATA.get("app-id")
-CLUB_GENOME_ID = DATA.get("genome-id")
+
+try:
+    CLUB_APPID = DATA["app-id"]
+    CLUB_GENOME_ID = DATA["genome-id"]
+except KeyError as e:
+    raise RuntimeError(f"Required key missing in response: {e}")
 
 AUTH_PARAMS = {
     "window_title": "Login | Ubisoft WebAuth",
@@ -49,4 +58,5 @@ AUTH_JS = {regex_pattern(r"connect.ubisoft.com/ready"): [
 
             '''
         ]}
+
 
