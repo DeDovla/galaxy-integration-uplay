@@ -3,6 +3,7 @@ from definitions import System, SYSTEM
 import re
 import certifi
 import ssl
+import logging as log
 from urllib.request import Request, urlopen
 import json
 
@@ -22,12 +23,17 @@ UBISOFT_CONFIGURATIONS_BLACKLISTED_NAMES = ["gamename", "l1", '', 'ubisoft game'
 CHROME_USERAGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/72.0.3626.121 Safari/537.36"
 URL = "https://store.ubisoft.com/on/demandware.store/Sites-us_ubisoft-Site/en-US/UPlayConnect-GetAPISettingsJson" # updated API IDs
 REQ = Request(URL, headers={"User-Agent": CHROME_USERAGENT})
-# Encountered a case where the certificates on a system were not behaving nicely with embedded python, so it was needed to import certifi and ssl to make the plugin run correctly
-SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
-with urlopen(REQ, context=SSL_CONTEXT) as response:
-    DATA = json.load(response) # response as JSON
-
+# On some machines the Windows Certificate Store is malformed. As this is the case there is now more try-except blocks to use certifi instead when sending the request.
+try:
+    with urlopen(REQ) as response:
+        DATA = json.load(response) # response as JSON
+except Exception as e:
+    log.warning(f"Primary HTTPS request failed, retrying with certifi CA: {e}")
+    SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())   
+    with urlopen(REQ, context=SSL_CONTEXT) as response:
+        DATA = json.load(response) # response as JSON
+        
 try:
     CLUB_APPID = DATA["app-id"]
     CLUB_GENOME_ID = DATA["genome-id"]
@@ -58,5 +64,4 @@ AUTH_JS = {regex_pattern(r"connect.ubisoft.com/ready"): [
 
             '''
         ]}
-
 
